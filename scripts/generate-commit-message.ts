@@ -1,30 +1,25 @@
 #!/usr/bin/env bun
-import { ClaudeClient } from './claude-client';
 import { execSync } from 'child_process';
 
-/**
- * Gitの変更内容からコミットメッセージを生成
- */
-async function generateCommitMessage() {
-  const client = new ClaudeClient();
+import { ClaudeClient } from './claude-client.ts';
 
-  // Git diffを取得
-  let diff: string;
+const SEPARATOR = '\u2500'.repeat(80);
+
+function getStagedDiff(): string | null {
   try {
-    diff = execSync('git diff --staged', { encoding: 'utf-8' });
-  } catch (error) {
-    console.error('❌ Failed to get git diff. Make sure you have staged changes.');
-    process.exit(1);
+    const diff = execSync('git diff --staged', { encoding: 'utf-8' });
+    return diff.trim() || null;
+  } catch {
+    return null;
   }
+}
 
-  if (!diff.trim()) {
-    console.error('❌ No staged changes found. Please stage your changes first.');
-    process.exit(1);
-  }
+function cleanCommitMessage(message: string): string {
+  return message.replace(/^```[\s\S]*?\n/, '').replace(/\n```$/, '').trim();
+}
 
-  console.log('🤖 Generating commit message with Claude...\n');
-
-  const prompt = `
+function buildCommitPrompt(diff: string): string {
+  return `
 あなたはGitコミットメッセージの生成専門家です。以下のgit diffから、適切なコミットメッセージを生成してください。
 
 【要件】:
@@ -45,25 +40,33 @@ ${diff}
 <詳細な説明（必要に応じて）>
 \`\`\`
 `;
-
-  const message = await client.sendMessage(prompt, { temperature: 0.5 });
-
-  // ```で囲まれている場合は取り除く
-  const cleanedMessage = message
-    .replace(/^```[\s\S]*?\n/, '')
-    .replace(/\n```$/, '')
-    .trim();
-
-  console.log('📝 Generated commit message:\n');
-  console.log('─'.repeat(80));
-  console.log(cleanedMessage);
-  console.log('─'.repeat(80));
-  console.log('\n💡 To use this message, run:');
-  console.log(`   git commit -m "${cleanedMessage.split('\n')[0]}"`);
 }
 
-// 実行
-generateCommitMessage().catch((error) => {
-  console.error('❌ Error:', error.message);
+async function generateCommitMessage(): Promise<void> {
+  const diff = getStagedDiff();
+
+  if (diff === null) {
+    console.error('Failed to get git diff. Make sure you have staged changes.');
+    process.exit(1);
+  }
+
+  console.log('Generating commit message with Claude...\n');
+
+  const client = new ClaudeClient();
+  const prompt = buildCommitPrompt(diff);
+  const message = await client.sendMessage(prompt, { temperature: 0.5 });
+  const cleanedMessage = cleanCommitMessage(message);
+  const firstLine = cleanedMessage.split('\n')[0];
+
+  console.log('Generated commit message:\n');
+  console.log(SEPARATOR);
+  console.log(cleanedMessage);
+  console.log(SEPARATOR);
+  console.log('\nTo use this message, run:');
+  console.log(`   git commit -m "${firstLine}"`);
+}
+
+generateCommitMessage().catch((error: Error) => {
+  console.error('Error:', error.message);
   process.exit(1);
 });
