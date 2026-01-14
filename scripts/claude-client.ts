@@ -5,16 +5,23 @@ const DEFAULT_MAX_TOKENS = 4096;
 const DEFAULT_TEMPERATURE = 1.0;
 
 interface MessageOptions {
-  model?: string;
-  maxTokens?: number;
-  temperature?: number;
+  readonly model?: string;
+  readonly maxTokens?: number;
+  readonly temperature?: number;
+}
+
+function extractTextContent(content: Anthropic.ContentBlock): string {
+  if (content.type === 'text') {
+    return content.text;
+  }
+  throw new Error(`Unexpected response type: ${content.type}`);
 }
 
 /**
  * Claude APIクライアント
  */
 export class ClaudeClient {
-  private client: Anthropic;
+  private readonly client: Anthropic;
 
   constructor(apiKey?: string) {
     this.client = new Anthropic({
@@ -22,11 +29,12 @@ export class ClaudeClient {
     });
   }
 
-  /**
-   * テキストを送信してClaudeから応答を取得
-   */
   async sendMessage(prompt: string, options: MessageOptions = {}): Promise<string> {
-    const { model = DEFAULT_MODEL, maxTokens = DEFAULT_MAX_TOKENS, temperature = DEFAULT_TEMPERATURE } = options;
+    const {
+      model = DEFAULT_MODEL,
+      maxTokens = DEFAULT_MAX_TOKENS,
+      temperature = DEFAULT_TEMPERATURE,
+    } = options;
 
     const response = await this.client.messages.create({
       model,
@@ -35,11 +43,11 @@ export class ClaudeClient {
       messages: [{ role: 'user', content: prompt }],
     });
 
-    const content = response.content[0];
-    if (content.type !== 'text') {
-      throw new Error('Unexpected response type from Claude API');
+    const firstContent = response.content[0];
+    if (!firstContent) {
+      throw new Error('Empty response from Claude API');
     }
 
-    return content.text;
+    return extractTextContent(firstContent);
   }
 }

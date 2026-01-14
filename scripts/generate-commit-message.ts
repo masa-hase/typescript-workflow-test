@@ -2,8 +2,11 @@
 import { execSync } from 'child_process';
 
 import { ClaudeClient } from './claude-client.ts';
+import { handleError, SEPARATOR } from './utils.ts';
 
-const SEPARATOR = '\u2500'.repeat(80);
+const COMMIT_TEMPERATURE = 0.5;
+const CODE_BLOCK_START = /^```[\w]*\n/;
+const CODE_BLOCK_END = /\n```$/;
 
 function getStagedDiff(): string | null {
   try {
@@ -14,8 +17,15 @@ function getStagedDiff(): string | null {
   }
 }
 
-function cleanCommitMessage(message: string): string {
-  return message.replace(/^```[\s\S]*?\n/, '').replace(/\n```$/, '').trim();
+function stripCodeBlock(message: string): string {
+  return message
+    .replace(CODE_BLOCK_START, '')
+    .replace(CODE_BLOCK_END, '')
+    .trim();
+}
+
+function extractFirstLine(message: string): string {
+  return message.split('\n')[0] ?? '';
 }
 
 function buildCommitPrompt(diff: string): string {
@@ -42,6 +52,17 @@ ${diff}
 `;
 }
 
+function printCommitMessage(cleanedMessage: string): void {
+  const firstLine = extractFirstLine(cleanedMessage);
+
+  console.log('Generated commit message:\n');
+  console.log(SEPARATOR);
+  console.log(cleanedMessage);
+  console.log(SEPARATOR);
+  console.log('\nTo use this message, run:');
+  console.log(`   git commit -m "${firstLine}"`);
+}
+
 async function generateCommitMessage(): Promise<void> {
   const diff = getStagedDiff();
 
@@ -54,19 +75,10 @@ async function generateCommitMessage(): Promise<void> {
 
   const client = new ClaudeClient();
   const prompt = buildCommitPrompt(diff);
-  const message = await client.sendMessage(prompt, { temperature: 0.5 });
-  const cleanedMessage = cleanCommitMessage(message);
-  const firstLine = cleanedMessage.split('\n')[0];
+  const message = await client.sendMessage(prompt, { temperature: COMMIT_TEMPERATURE });
+  const cleanedMessage = stripCodeBlock(message);
 
-  console.log('Generated commit message:\n');
-  console.log(SEPARATOR);
-  console.log(cleanedMessage);
-  console.log(SEPARATOR);
-  console.log('\nTo use this message, run:');
-  console.log(`   git commit -m "${firstLine}"`);
+  printCommitMessage(cleanedMessage);
 }
 
-generateCommitMessage().catch((error: Error) => {
-  console.error('Error:', error.message);
-  process.exit(1);
-});
+generateCommitMessage().catch(handleError);

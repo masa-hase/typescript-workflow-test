@@ -3,8 +3,15 @@ import { execSync } from 'child_process';
 import { readFileSync } from 'fs';
 
 import { ClaudeClient } from './claude-client.ts';
+import { handleError, SEPARATOR } from './utils.ts';
 
-const SEPARATOR = '\u2500'.repeat(80);
+const SKILL_TEMPERATURE = 0.7;
+const PROJECT_FILES_LIMIT = 20;
+
+interface ContextSection {
+  readonly label: string;
+  readonly content: string | null;
+}
 
 function readSkillFile(skillName: string): string | null {
   const skillPath = `../ClaudeCodePlugin/skills/${skillName}/SKILL.md`;
@@ -27,9 +34,10 @@ function readPackageJson(): string | null {
 
 function getProjectStructure(): string | null {
   try {
-    return execSync('find . -type f -not -path "./node_modules/*" -not -path "./.git/*" | head -20', {
-      encoding: 'utf-8',
-    });
+    return execSync(
+      `find . -type f -not -path "./node_modules/*" -not -path "./.git/*" | head -${PROJECT_FILES_LIMIT}`,
+      { encoding: 'utf-8' }
+    );
   } catch {
     return null;
   }
@@ -44,25 +52,21 @@ function getGitStatus(): string | null {
   }
 }
 
+function formatSection(label: string, content: string): string {
+  return `【${label}】:\n${content}`;
+}
+
 function collectProjectContext(): string {
-  const sections: string[] = [];
+  const sections: ContextSection[] = [
+    { label: 'package.json', content: readPackageJson() },
+    { label: 'プロジェクト構造（抜粋）', content: getProjectStructure() },
+    { label: 'Git Status', content: getGitStatus() },
+  ];
 
-  const packageJson = readPackageJson();
-  if (packageJson) {
-    sections.push('【package.json】:\n' + packageJson);
-  }
-
-  const structure = getProjectStructure();
-  if (structure) {
-    sections.push('【プロジェクト構造（抜粋）】:\n' + structure);
-  }
-
-  const gitStatus = getGitStatus();
-  if (gitStatus) {
-    sections.push('【Git Status】:\n' + gitStatus);
-  }
-
-  return sections.join('\n\n');
+  return sections
+    .filter((section): section is ContextSection & { content: string } => section.content !== null)
+    .map((section) => formatSection(section.label, section.content))
+    .join('\n\n');
 }
 
 function buildSkillPrompt(skillContent: string, context: string): string {
@@ -80,6 +84,13 @@ ${context}
 `;
 }
 
+function printResult(result: string): void {
+  console.log('Skill execution result:\n');
+  console.log(SEPARATOR);
+  console.log(result);
+  console.log(SEPARATOR);
+}
+
 async function runSkill(skillName: string): Promise<void> {
   const skillContent = readSkillFile(skillName);
   if (!skillContent) {
@@ -91,12 +102,9 @@ async function runSkill(skillName: string): Promise<void> {
   const context = collectProjectContext();
   const prompt = buildSkillPrompt(skillContent, context);
   const client = new ClaudeClient();
-  const result = await client.sendMessage(prompt, { temperature: 0.7 });
+  const result = await client.sendMessage(prompt, { temperature: SKILL_TEMPERATURE });
 
-  console.log('Skill execution result:\n');
-  console.log(SEPARATOR);
-  console.log(result);
-  console.log(SEPARATOR);
+  printResult(result);
 }
 
 function main(): void {
@@ -108,10 +116,7 @@ function main(): void {
     process.exit(1);
   }
 
-  runSkill(skillName).catch((error: Error) => {
-    console.error('Error:', error.message);
-    process.exit(1);
-  });
+  runSkill(skillName).catch(handleError);
 }
 
 main();

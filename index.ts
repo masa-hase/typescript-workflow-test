@@ -8,8 +8,8 @@ export function add(a: number, b: number): number {
 /**
  * サンプル関数：配列の合計を計算
  */
-export function sum(numbers: number[]): number {
-  return numbers.reduce((acc, n) => acc + n, 0);
+export function sum(numbers: readonly number[]): number {
+  return numbers.reduce<number>((acc, n) => acc + n, 0);
 }
 
 // メイン実行

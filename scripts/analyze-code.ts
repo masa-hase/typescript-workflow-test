@@ -3,9 +3,10 @@ import { readFileSync, readdirSync, statSync } from 'fs';
 import { join } from 'path';
 
 import { ClaudeClient } from './claude-client.ts';
+import { handleError, SEPARATOR } from './utils.ts';
 
 const EXCLUDED_DIRECTORIES = new Set(['node_modules', '.git', 'scripts']);
-const SEPARATOR = '\u2500'.repeat(80);
+const ANALYSIS_TEMPERATURE = 0.3;
 
 function buildAnalysisPrompt(file: string, code: string): string {
   return `
@@ -38,7 +39,8 @@ function isTargetFile(entry: string): boolean {
   return entry.endsWith('.ts') && !entry.endsWith('.test.ts');
 }
 
-function collectTypeScriptFiles(dir: string, files: string[] = []): string[] {
+function collectTypeScriptFiles(dir: string): string[] {
+  const files: string[] = [];
   const entries = readdirSync(dir);
 
   for (const entry of entries) {
@@ -50,7 +52,7 @@ function collectTypeScriptFiles(dir: string, files: string[] = []): string[] {
     const stat = statSync(path);
 
     if (stat.isDirectory()) {
-      collectTypeScriptFiles(path, files);
+      files.push(...collectTypeScriptFiles(path));
     } else if (isTargetFile(entry)) {
       files.push(path);
     }
@@ -59,24 +61,30 @@ function collectTypeScriptFiles(dir: string, files: string[] = []): string[] {
   return files;
 }
 
+async function analyzeFile(client: ClaudeClient, file: string): Promise<void> {
+  const code = readFileSync(file, 'utf-8');
+  const prompt = buildAnalysisPrompt(file, code);
+  const analysis = await client.sendMessage(prompt, { temperature: ANALYSIS_TEMPERATURE });
+
+  console.log(`[${file}]\n`);
+  console.log(analysis);
+  console.log('\n' + SEPARATOR + '\n');
+}
+
 async function analyzeCode(): Promise<void> {
   const client = new ClaudeClient();
   const tsFiles = collectTypeScriptFiles('.');
 
+  if (tsFiles.length === 0) {
+    console.log('No TypeScript files found to analyze.');
+    return;
+  }
+
   console.log('Analyzing code with Claude...\n');
 
   for (const file of tsFiles) {
-    const code = readFileSync(file, 'utf-8');
-    const prompt = buildAnalysisPrompt(file, code);
-    const analysis = await client.sendMessage(prompt, { temperature: 0.3 });
-
-    console.log(`[${file}]\n`);
-    console.log(analysis);
-    console.log('\n' + SEPARATOR + '\n');
+    await analyzeFile(client, file);
   }
 }
 
-analyzeCode().catch((error: Error) => {
-  console.error('Error:', error.message);
-  process.exit(1);
-});
+analyzeCode().catch(handleError);
