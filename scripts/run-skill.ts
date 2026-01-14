@@ -64,8 +64,8 @@ function collectProjectContext(): string {
   ];
 
   return sections
-    .filter((section) => section.content !== null)
-    .map((section) => formatSection(section.label, section.content!))
+    .filter((section): section is ContextSection & { content: string } => section.content !== null)
+    .map((section) => formatSection(section.label, section.content))
     .join('\n\n');
 }
 
@@ -107,16 +107,12 @@ async function runSkill(skillName: string): Promise<void> {
   printResult(result);
 }
 
-function main(): void {
-  const skillName = process.argv[2];
+const skillName = process.argv[2];
 
-  if (!skillName) {
-    console.error('Usage: bun scripts/run-skill.ts <skill-name>');
-    console.error('   Available skills: example-test, validation-check');
-    process.exit(1);
-  }
-
-  runSkill(skillName).catch(handleError);
+if (!skillName) {
+  console.error('Usage: bun scripts/run-skill.ts <skill-name>');
+  console.error('   Available skills: example-test, validation-check');
+  process.exit(1);
 }
 
-main();
+runSkill(skillName).catch(handleError);

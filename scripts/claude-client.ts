@@ -10,13 +10,6 @@ interface MessageOptions {
   readonly temperature?: number;
 }
 
-function extractTextContent(content: Anthropic.ContentBlock): string {
-  if (content.type === 'text') {
-    return content.text;
-  }
-  throw new Error(`Unexpected response type: ${content.type}`);
-}
-
 /**
  * Claude APIクライアント
  */
@@ -48,6 +41,13 @@ export class ClaudeClient {
       throw new Error('Empty response from Claude API');
     }
 
-    return extractTextContent(firstContent);
+    return this.extractTextContent(firstContent);
+  }
+
+  private extractTextContent(content: Anthropic.ContentBlock): string {
+    if (content.type === 'text') {
+      return content.text;
+    }
+    throw new Error(`Unexpected response type: ${content.type}`);
   }
 }
