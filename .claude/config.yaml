@@ -1,0 +1,11 @@
+# Claude Code Configuration
+
+# ClaudeCodePluginスキルを参照
+skills:
+  - path: ../ClaudeCodePlugin/skills
+
+# プロジェクト固有の設定
+project:
+  name: typescript-workflow-test
+  type: typescript
+  package_manager: bun
