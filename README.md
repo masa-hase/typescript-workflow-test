@@ -33,6 +33,32 @@ bun run format:check
 bun run format
 ```
 
+## Claude AI 統合機能
+
+このプロジェクトには、Claude APIを使用した自動化機能が含まれています。
+
+### 環境変数の設定
+
+`.env` ファイルを作成してAPIキーを設定：
+
+```bash
+ANTHROPIC_API_KEY=your_api_key_here
+```
+
+### Claude コマンド
+
+```bash
+# コード分析（バグ検出・改善提案）
+bun run claude:analyze
+
+# コミットメッセージ生成（git add後に実行）
+bun run claude:commit
+
+# スキル実行
+bun run claude:skill example-test
+bun run claude:skill validation-check
+```
+
 ## Claude Code スキルの使用
 
 このプロジェクトは `.claude/config.yaml` で ClaudeCodePlugin のスキルを参照しています。
@@ -67,8 +93,30 @@ typescript-workflow-test/
 
 ## CI/CD
 
-GitHub Actions でテストとバリデーションを自動実行します。
-詳細は `.github/workflows/test.yml` を参照してください。
+GitHub Actions で以下のワークフローが自動実行されます：
+
+### 1. テスト & バリデーション (`test.yml`)
+- テスト実行
+- 型チェック
+- フォーマットチェック
+
+### 2. Claude コード分析 (`claude-analyze.yml`)
+- **トリガー**: Pull Request
+- **処理内容**:
+  - コードの品質分析
+  - バグ検出
+  - validation-checkスキル実行
+- **必要な設定**: GitHub Secrets に `ANTHROPIC_API_KEY` を追加
+
+### 3. コミットメッセージ生成 (`claude-commit-message.yml`)
+- **トリガー**: 手動実行（workflow_dispatch）
+- **処理内容**: Git diffからコミットメッセージを生成
+
+### GitHub Secrets の設定
+
+リポジトリの Settings > Secrets and variables > Actions で以下を追加：
+
+- `ANTHROPIC_API_KEY`: Anthropic APIキー（https://console.anthropic.com/ で取得）
 
 ## ライセンス
 

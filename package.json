@@ -9,9 +9,13 @@
     "type-check": "tsc --noEmit",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "claude:analyze": "bun scripts/analyze-code.ts",
+    "claude:commit": "bun scripts/generate-commit-message.ts",
+    "claude:skill": "bun scripts/run-skill.ts"
   },
   "devDependencies": {
+    "@anthropic-ai/sdk": "^0.71.2",
     "@types/bun": "latest",
     "prettier": "^3.3.3"
   },
