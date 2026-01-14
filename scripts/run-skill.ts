@@ -64,8 +64,8 @@ function collectProjectContext(): string {
   ];
 
   return sections
-    .filter((section): section is ContextSection & { content: string } => section.content !== null)
-    .map((section) => formatSection(section.label, section.content))
+    .filter((section) => section.content !== null)
+    .map((section) => formatSection(section.label, section.content!))
     .join('\n\n');
 }
 
